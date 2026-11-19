@@ -47,6 +47,33 @@ class Attention(nn.Module):
         cos/sin contain positions up to the configured maximum context.
         See assignment.md for exact shapes, scaling and mask direction.
         """
+        B, T, C = x.shape
+        H = self.heads
+        D = C // H
+
+
+        q, k, v = self.qkv(x).split(C, dim= -1)
+
+        q = q.reshape(B, T, H, D).transpose(1, 2)
+        k = k.reshape(B, T, H, D).transpose(1, 2)
+        v = v.reshape(B, T, H, D).transpose(1, 2)
+
+        q = rotate(q, cos[:T], sin[:T])
+        k = rotate(k, cos[:T], sin[:T])
+
+        scores = q @ k.transpose(-2, -1) / math.sqrt(D)
+
+        mask = torch.triu(
+            torch.ones([T, T], dtype= torch.bool, device=x.device),
+            diagonal= 1
+        )
+        scores = scores.masked_fill(mask, float("-inf"))
+        weights = scores.float().softmax(dim= -1).to(v.dtype)
+
+        output = weights @ v
+        output = output.transpose(1, 2).reshape(B, T, C)
+        return self.out(output)
+
         raise NotImplementedError("TODO 1: Attention.forward")
 
 
