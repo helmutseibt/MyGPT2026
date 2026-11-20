@@ -1,6 +1,6 @@
 """Split documents, train one tokenizer, encode data and inspect token IDs."""
 import argparse
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 import hashlib
 import json
 from pathlib import Path
@@ -279,9 +279,10 @@ def train_tokenizer(source, out, vocab_size=4096, fit_bytes=33554432,
             duplicates += not fresh
         # Select by document hash, not position: a sorted source should not make
         # the tokenizer see only its first topic, website or crawl.
-        eligible = (text for text in store.documents('train', hash_order=True)
+        with closing(store.documents('train', hash_order=True)) as stored_documents:
+            eligible = (text for text in store.documents('train', hash_order=True)
                     if len(text.encode('utf-8')) <= fit_bytes)
-        documents, fitting = fitting_prefix(eligible, fit_bytes)
+            documents, fitting = fitting_prefix(eligible, fit_bytes)
         fitting.update(selection='training_sha256_order_whole_documents',
                        source_documents=unique, duplicates_removed=duplicates)
         tokenizer = Tokenizer.train(documents, vocab_size)
