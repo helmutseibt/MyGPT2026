@@ -74,7 +74,7 @@ class Attention(nn.Module):
         output = output.transpose(1, 2).reshape(B, T, C)
         return self.out(output)
 
-        raise NotImplementedError("TODO 1: Attention.forward")
+        # raise NotImplementedError("TODO 1: Attention.forward")
 
 
 class Block(nn.Module):
@@ -95,7 +95,25 @@ class Block(nn.Module):
         Use self.activation to select silu (baseline) or gelu (easy variant).
         See assignment.md for the gated feed-forward equation.
         """
-        raise NotImplementedError("TODO 2: Block.forward")
+        normalized = self.attn_norm(x)
+        attention_output = self.attn(normalized, cos, sin)
+        x = x + attention_output
+
+        h = self.ffn_norm(x)
+        gated_h = self.gate(x)
+        upped_h = self.up(x)
+
+        if self.activation == "silu":
+            active_gate = F.silu(gated_h)
+        else:
+            active_gate = F.gelu(gated_h)
+
+        gate_result = active_gate * upped_h
+        downed_result = self.down(gate_result)
+        final_result = x + downed_result
+        
+        return final_result
+        # raise NotImplementedError("TODO 2: Block.forward")
 
 
 class GPT(nn.Module):
