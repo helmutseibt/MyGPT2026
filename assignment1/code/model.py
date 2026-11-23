@@ -145,7 +145,37 @@ class GPT(nn.Module):
         Use the blocks, final RMSNorm and tied embedding/output weights.
         The caller already shifts the targets; do not shift them again.
         """
-        raise NotImplementedError("TODO 3: GPT.forward")
+
+        if ids.ndim != 2:
+            raise ValueError("Input ids are not 2-dimensional.")
+
+        B, T = ids.shape
+
+        if 1 > T or T > self.config.context:
+            raise ValueError(f"Sequence length (T) must be at least 1 and max. {self.config.context}")
+
+        x = self.embedding(ids)
+
+        for block in self.blocks:
+            x = block(x, self.cos, self.sin)
+
+        x = self.norm(x)
+        logits = x @ self.embedding.weight.T
+
+        if targets is None:
+            return (logits, None)  
+              
+        V = logits.shape[-1]
+        flat_logits = logits.reshape(-1, V).float()
+        flat_targets = targets.reshape(-1)
+        loss = F.cross_entropy(flat_logits, flat_targets, ignore_index=-100)
+
+        return (logits, loss)
+
+
+        # logits = torch.softmax(logits, dim = -1)
+
+        # raise NotImplementedError("TODO 3: GPT.forward")
 
     @torch.no_grad()
     def generate(self, ids, count, temperature=0.8, top_k=40, stop=None):
