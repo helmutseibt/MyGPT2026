@@ -100,8 +100,8 @@ class Block(nn.Module):
         x = x + attention_output
 
         h = self.ffn_norm(x)
-        gated_h = self.gate(x)
-        upped_h = self.up(x)
+        gated_h = self.gate(h)
+        upped_h = self.up(h)
 
         if self.activation == "silu":
             active_gate = F.silu(gated_h)
