@@ -10,5 +10,5 @@
   "layers": 8,
   "heads": 8,
   "width": 512,
-  "activation": "silu"
+  "activation": "gelu"
 }
