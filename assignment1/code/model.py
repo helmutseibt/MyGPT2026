@@ -56,9 +56,8 @@ class Attention(nn.Module):
         cos, sin = cos[:T], sin[:T]
         q, k = rotate(q, cos, sin), rotate(k, cos, sin)
 
-        # Codex review. In float32, SDPA can fuse scaling, causal masking,
-        # softmax and the weighted sum without storing the full attention matrix.
-        if q.dtype == torch.float32:
+        # Codex review. CUDA BF16 and FP32 can use fused SDPA for causal attention.
+        if q.dtype == torch.float32 or (q.is_cuda and q.dtype == torch.bfloat16):
             output = F.scaled_dot_product_attention(q, k, v, is_causal=True)
         else:
             # Preserve the assignment's float32 softmax and cast before mixing values.

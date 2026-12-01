@@ -13,3 +13,6 @@ python assignment1/code/train.py --config assignment1/configs/laptop.json --data
 
 The model changes, test results and GPU pilot commands are documented in the
 [code review](assignment1/code-review.md).
+
+The [experiment log](assignment1/experiments.md) records the GELU and
+FineWeb-Edu runs, their data and hardware, and the files needed to reproduce them.
