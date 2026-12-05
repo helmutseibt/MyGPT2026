@@ -51,30 +51,22 @@ class Attention(nn.Module):
         H = self.heads
         D = C // H
 
+        qkv = self.qkv(x).reshape(B, T, 3, H, D).permute(2, 0, 3, 1, 4)
+        q, k, v = qkv.unbind(0)
+        cos, sin = cos[:T], sin[:T]
+        q, k = rotate(q, cos, sin), rotate(k, cos, sin)
 
-        q, k, v = self.qkv(x).split(C, dim= -1)
+        # Codex review. CUDA BF16 and FP32 can use fused SDPA for causal attention.
+        if q.dtype == torch.float32 or (q.is_cuda and q.dtype == torch.bfloat16):
+            output = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        else:
+            # Preserve the assignment's float32 softmax and cast before mixing values.
+            scores = q @ k.transpose(-2, -1) / math.sqrt(D)
+            future = torch.ones((T, T), dtype=torch.bool, device=x.device).triu_(1)
+            weights = scores.masked_fill(future, float("-inf")).float().softmax(dim=-1).to(v.dtype)
+            output = weights @ v
 
-        q = q.reshape(B, T, H, D).transpose(1, 2)
-        k = k.reshape(B, T, H, D).transpose(1, 2)
-        v = v.reshape(B, T, H, D).transpose(1, 2)
-
-        q = rotate(q, cos[:T], sin[:T])
-        k = rotate(k, cos[:T], sin[:T])
-
-        scores = q @ k.transpose(-2, -1) / math.sqrt(D)
-
-        mask = torch.triu(
-            torch.ones([T, T], dtype= torch.bool, device=x.device),
-            diagonal= 1
-        )
-        scores = scores.masked_fill(mask, float("-inf"))
-        weights = scores.float().softmax(dim= -1).to(v.dtype)
-
-        output = weights @ v
-        output = output.transpose(1, 2).reshape(B, T, C)
-        return self.out(output)
-
-        # raise NotImplementedError("TODO 1: Attention.forward")
+        return self.out(output.transpose(1, 2).reshape(B, T, C))
 
 
 class Block(nn.Module):
@@ -95,10 +87,8 @@ class Block(nn.Module):
         Use self.activation to select silu (baseline) or gelu (easy variant).
         See assignment.md for the gated feed-forward equation.
         """
-        normalized = self.attn_norm(x)
-        attention_output = self.attn(normalized, cos, sin)
-        x = x + attention_output
-
+        x = x + self.attn(self.attn_norm(x), cos, sin)
+        # Codex review. Both feed-forward projections take the normalized residual.
         h = self.ffn_norm(x)
         gated_h = self.gate(h)
         upped_h = self.up(h)
@@ -145,37 +135,29 @@ class GPT(nn.Module):
         Use the blocks, final RMSNorm and tied embedding/output weights.
         The caller already shifts the targets; do not shift them again.
         """
-
         if ids.ndim != 2:
-            raise ValueError("Input ids are not 2-dimensional.")
+            raise ValueError("Input IDs must have shape [B, T]")
+        if not 1 <= ids.size(1) <= self.config.context:
+            raise ValueError(f"Sequence length must be between 1 and {self.config.context}")
+        if targets is not None:
+            if targets.shape != ids.shape:
+                raise ValueError("Targets must have the same [B, T] shape as input IDs")
+            if targets.dtype not in (torch.int32, torch.int64):
+                raise ValueError("Targets must contain int32 or int64 token IDs")
 
-        B, T = ids.shape
-
-        if 1 > T or T > self.config.context:
-            raise ValueError(f"Sequence length (T) must be at least 1 and max. {self.config.context}")
-
+        # Codex review. Reuse the token embedding weights for the output projection.
         x = self.embedding(ids)
-
         for block in self.blocks:
             x = block(x, self.cos, self.sin)
-
-        x = self.norm(x)
-        logits = x @ self.embedding.weight.T
-
+        logits = F.linear(self.norm(x), self.embedding.weight)
         if targets is None:
-            return (logits, None)  
-              
-        V = logits.shape[-1]
-        flat_logits = logits.reshape(-1, V).float()
-        flat_targets = targets.reshape(-1)
-        loss = F.cross_entropy(flat_logits, flat_targets, ignore_index=-100)
+            return logits, None
 
-        return (logits, loss)
-
-
-        # logits = torch.softmax(logits, dim = -1)
-
-        # raise NotImplementedError("TODO 3: GPT.forward")
+        # Cross-entropy needs int64 class indices and averages only scored positions.
+        loss = F.cross_entropy(
+            logits.flatten(0, 1).float(), targets.reshape(-1).long(), ignore_index=-100
+        )
+        return logits, loss
 
     @torch.no_grad()
     def generate(self, ids, count, temperature=0.8, top_k=40, stop=None):

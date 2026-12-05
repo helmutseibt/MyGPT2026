@@ -290,11 +290,9 @@ data. Replace `USERNAME` and `YOUR_REPOSITORY` with your GSC username and checko
 folder:
 
 ```sh
-ssh USERNAME@l1.gsc1.uni-graz.at "mkdir -p /cl_tmp/USERNAME/llm-course/YOUR_REPOSITORY/practicals/data/a1"
-scp -r assignment1 \
-  USERNAME@l1.gsc1.uni-graz.at:/cl_tmp/USERNAME/llm-course/YOUR_REPOSITORY/practicals/
-scp -r data/a1/final \
-  USERNAME@l1.gsc1.uni-graz.at:/cl_tmp/USERNAME/llm-course/YOUR_REPOSITORY/practicals/data/a1/
+ssh helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at "mkdir -p /cl_tmp/20seibt/llm-course/MyGPT2026/data/a1"
+scp -r assignment1 helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at:/cl_tmp/20seibt/llm-course/MyGPT2026/
+scp -r data/a1/final helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at:/cl_tmp/20seibt/llm-course/MyGPT2026/data/a1/
 ```
 
 ### Start training

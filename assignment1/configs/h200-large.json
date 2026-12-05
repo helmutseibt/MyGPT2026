@@ -1,0 +1,14 @@
+{
+  "steps": 61036,
+  "batch_size": 64,
+  "lr": 0.0006,
+  "warmup": 1000,
+  "weight_decay": 0.1,
+  "eval_every": 2000,
+  "seed": 0,
+  "context": 512,
+  "layers": 12,
+  "heads": 12,
+  "width": 768,
+  "activation": "silu"
+}
