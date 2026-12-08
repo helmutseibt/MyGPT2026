@@ -111,6 +111,7 @@ class GPT(nn.Module):
         super().__init__()
         self.config = config
         self.embedding = nn.Embedding(config.vocab_size, config.width)
+        self.output = nn.Linear(config.width, config.vocab_size, bias=False)
         self.blocks = nn.ModuleList(Block(config) for _ in range(config.layers))
         self.norm = RMSNorm(config.width)
         head_dim = config.width // config.heads
@@ -149,7 +150,7 @@ class GPT(nn.Module):
         x = self.embedding(ids)
         for block in self.blocks:
             x = block(x, self.cos, self.sin)
-        logits = F.linear(self.norm(x), self.embedding.weight)
+        logits = F.linear(self.norm(x), self.output.weight)
         if targets is None:
             return logits, None
 
