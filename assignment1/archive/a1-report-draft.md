@@ -20,16 +20,17 @@ Both runs start from fresh weights. [GLU Variants Improve Transformer](https://a
 | Model | Vocabulary | Parameters | Training tokens | Best validation BPB | Full job runtime | Device |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
 | SiLU baseline | 4,096 | 27,795,968 | 500,006,912 | **1.34574** at step 30,518 | Slurm elapsed to confirm | RTX 2080 Ti, FP32 |
-| GELU variant | 4,096 planned | 27,795,968 planned | 500,006,912 planned | Pending archived metrics | 4 h 26 min 39 s | Confirm from archived configuration |
+| GELU variant | 4,096 | 27,795,968 expected from architecture | 500,006,912 | **1.35140** at step 30,518 | 4 h 26 min 39 s | FP32, GPU model to confirm |
 
 The baseline trainer recorded 4 h 31 min 13 s through the final validation.
 Use Slurm elapsed for both full job runtimes. Job `5861493` recorded the
 GELU runtime in the table with status `COMPLETED` and exit code `0:0`.
-Confirm activation, configuration and final token count from the run directory.
+The GSC1 archive check identified `runs/a1-VARIANTID` as the completed GELU run.
 
 At 245.76 million training tokens, W&B showed 1.43051 BPB for SiLU and
-1.43523 BPB for GELU. This is an intermediate comparison. The conclusion
-depends on the exact best BPB and checkpoint step from the GELU artifact.
+1.43523 BPB for GELU. Both models reached their best validation BPB at the
+final evaluation. SiLU scored 0.005665 BPB lower than GELU on this split
+with seed 0.
 Insert the joint training and validation figure from `plot-runs` after
 the matched GELU run directory is available.
 
@@ -40,4 +41,4 @@ plot and report draft. The course specifies the data and evaluation protocol.
 The tests and reproduction of the feedforward normalization bug are
 documented separately. [Course assignment](../assignment.md#deliverables)
 [Test details and bug demonstration](../code-review.md#tests-und-fehlerdemonstration)
-[Baseline metrics and figure](a1-baseline.md)
+[Baseline metrics and figure](../results/2026-12-13_A1-Pretraining_Report_Baseline.md)

@@ -290,9 +290,9 @@ data. Replace `USERNAME` and `YOUR_REPOSITORY` with your GSC username and checko
 folder:
 
 ```sh
-ssh helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at "mkdir -p /cl_tmp/20seibt/llm-course/MyGPT2026/data/a1"
-scp -r assignment1 helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at:/cl_tmp/20seibt/llm-course/MyGPT2026/
-scp -r data/a1/final helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at:/cl_tmp/20seibt/llm-course/MyGPT2026/data/a1/
+ssh user@l1.gsc1.uni-graz.at "mkdir -p /cl_tmp/$USER/llm-course/MyGPT2026/data/a1"
+scp -r assignment1 YOUR_UNIGRAZONLINE_USERNAME@l1.gsc1.uni-graz.at:/cl_tmp/YOUR_UNIGRAZONLINE_USERNAME/llm-course/MyGPT2026/
+scp -r data/a1/final helmut.seibt@edu.uni-graz.at@l1.gsc1.uni-graz.at:/cl_tmp/$USER/llm-course/MyGPT2026/data/a1/
 ```
 
 ### Start training
@@ -330,11 +330,11 @@ If a job fails, fix the cause and start a new run. Keep the saved source for eac
 An ablation compares the baseline with a version where **one feature** changes.
 Choose one change, for example:
 
-| Difficulty | Change |
-|---|---|
-| Easy | Replace SiLU with GELU in the gated feed-forward layer. |
-| Medium | Give the input embedding and output projection separate weights. |
-| Harder | Use grouped-query attention: several query heads share key/value heads. |
+| Difficulty | Change                                                                  |
+| ---------- | ----------------------------------------------------------------------- |
+| Easy       | Replace SiLU with GELU in the gated feed-forward layer.                 |
+| Medium     | Give the input embedding and output projection separate weights.        |
+| Harder     | Use grouped-query attention: several query heads share key/value heads. |
 
 More ideas: [Raschka's architecture comparison](https://magazine.sebastianraschka.com/p/the-big-llm-architecture-comparison).
 

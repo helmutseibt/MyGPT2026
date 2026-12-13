@@ -141,6 +141,19 @@ def _run_training(args, make_targets, train_step, tracker):
         raise ValueError("This trainer supports bfloat16 on capable CUDA devices only")
     meta, arrays, byte_lengths = load_data(config["data"])
     data_hash = sha256(Path(config["data"]) / "meta.json")
+    edu = None
+    edu_hash = None
+    if args.edu_data:
+        if config["batch_size"] % 4:
+            raise ValueError("A 25% Edu mixture requires a batch size divisible by four")
+        edu_meta, edu_arrays, _ = load_data(args.edu_data)
+        if any(edu_meta["files"][key] != meta["files"][key]
+               for key in ("tokenizer.json", "val.bin")):
+            raise ValueError("Edu data must use the same tokenizer and validation")
+        edu = edu_arrays["train"]
+        if len(edu) <= config["context"]:
+            raise ValueError("Edu training split must exceed context length")
+        edu_hash = sha256(args.edu_data / "meta.json")
     if len(arrays["train"]) <= config["context"] or len(arrays["val"]) < 2:
         raise ValueError("Training split must exceed context length; validation needs at least two tokens")
     torch.manual_seed(config["seed"])
@@ -153,9 +166,36 @@ def _run_training(args, make_targets, train_step, tracker):
     ], lr=config["lr"], betas=(0.9, 0.95))
     generator = torch.Generator().manual_seed(config["seed"])
     step, best = 0, float("inf")
+    # Codex: keep resumable training state separate from the submission checkpoints.
+    code = Path(__file__).resolve().parents[1]
+    signature = dict(training={k: v for k, v in config.items() if k != "data"},
+                     model=asdict(model_config), data_hash=data_hash,
+                     source_hashes=source_fingerprints(code),
+                     device=str(device), precision=precision, threads=args.threads)
+    if edu_hash:
+        signature["edu_hash"] = edu_hash
+    if args.wsd_mix:
+        if edu is None or config["batch_size"] != 64 or config["warmup"] >= config["steps"] * 0.8:
+            raise ValueError("WSD mix requires an Edu pool, batch 64 and warmup before decay")
+        signature["recipe"] = "wsd-linear-edu8to16"
+    if args.start_edu_phase and not (args.resume_from and edu_hash):
+        raise ValueError("Starting an Edu phase requires --resume-from and --edu-data")
+    resumed = None
+    if args.resume_from:
+        resumed = torch.load(args.resume_from, map_location="cpu", weights_only=True)
+        expected = signature.copy()
+        if args.start_edu_phase:
+            expected.pop("edu_hash")
+        if resumed["signature"] != expected:
+            raise ValueError("Resume requires identical code, data and training settings")
+        model.load_state_dict(resumed["model"])
+        optimizer.load_state_dict(resumed["optimizer"])
+        step = resumed["step"]
+    stop = config["steps"] if args.stop_at is None else args.stop_at
+    if not step < stop <= config["steps"]:
+        raise ValueError("Require current step < stop-at <= planned steps")
     out.mkdir(parents=True)
     (out / "source").mkdir()
-    code = Path(__file__).resolve().parents[1]
     for name in source_fingerprints(code):
         target = out / "source" / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -171,6 +211,15 @@ def _run_training(args, make_targets, train_step, tracker):
               "device": str(device), "threads": args.threads, "python": platform.python_version(),
               "torch": str(torch.__version__), "numpy": np.__version__,
               "gpu": torch.cuda.get_device_name() if device.type == "cuda" else None}
+    if args.resume_from:
+        record["resume_from"] = str(args.resume_from.resolve())
+        record["start_step"] = step
+    if edu_hash:
+        record.update(edu_data=str(args.edu_data.resolve()), edu_data_hash=edu_hash,
+                      edu_fraction=0.25)
+    if args.wsd_mix:
+        record.update(schedule="warmup-stable-linear-decay", decay_start=int(config["steps"] * 0.8),
+                      edu_fraction={"stable": 0.125, "decay": 0.25})
     (out / "run.json").write_text(json.dumps(record, indent=2) + "\n")
     tracker.start(out, record)
     start = time.perf_counter()
@@ -201,19 +250,42 @@ def _run_training(args, make_targets, train_step, tracker):
         tracker.log(row)
 
     report(None)
-    while step < config["steps"]:
+    if resumed is not None:
+        generator.set_state(resumed["sampler_rng"])
+        torch.set_rng_state(resumed["cpu_rng"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(resumed["cuda_rng"], device)
+    while step < stop:
         lr = learning_rate(step, config["steps"], config["warmup"], config["lr"])
+        decay_start = int(config["steps"] * 0.8)
+        if args.wsd_mix and step >= config["warmup"]:
+            remaining = (config["steps"] - 1 - step) / max(1, config["steps"] - 1 - decay_start)
+            lr = config["lr"] * min(1.0, remaining)
         for group in optimizer.param_groups:
             group["lr"] = lr
-        x, y = batch(arrays["train"], config["batch_size"], config["context"], generator, device, make_targets)
+        edu_size = config["batch_size"] // 4 if edu is not None else 0
+        if args.wsd_mix and step < decay_start:
+            edu_size = 8
+        x, y = batch(arrays["train"], config["batch_size"] - edu_size,
+                     config["context"], generator, device, make_targets)
+        if edu_size:
+            edu_x, edu_y = batch(edu, edu_size, config["context"], generator, device, make_targets)
+            x, y = torch.cat((x, edu_x)), torch.cat((y, edu_y))
         loss_value, grad_norm = train_step(model, optimizer, x, y, autocast(device, precision))
         if not isinstance(loss_value, (float, int)) or not math.isfinite(loss_value):
             raise FloatingPointError("train_step must return a finite Python loss value")
         if not isinstance(grad_norm, (float, int)) or not math.isfinite(grad_norm) or grad_norm < 0:
             raise FloatingPointError("train_step must return a finite nonnegative gradient norm")
         step += 1
-        if step % config["eval_every"] == 0 or step == config["steps"]:
+        if step % config["eval_every"] == 0 or step == stop:
             report(loss_value, grad_norm)
+            if args.save_training_state or args.stop_at is not None or resumed is not None:
+                save_checkpoint(out / "training-state.pt", {
+                    "signature": signature, "step": step, "model": model.state_dict(),
+                    "optimizer": optimizer.state_dict(), "sampler_rng": generator.get_state(),
+                    "cpu_rng": torch.get_rng_state(),
+                    "cuda_rng": torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
+                })
         else:
             row = dict(step=step, tokens=step * tokens_per_step,
                        seconds=time.perf_counter() - start, lr=lr,
@@ -232,6 +304,12 @@ def parser():
     result.add_argument("--device", choices=("auto", "cpu", "cuda", "mps"), default="auto")
     result.add_argument("--precision", choices=("float32", "bfloat16"))
     result.add_argument("--threads", type=int, default=4)
+    result.add_argument("--resume-from", type=Path, help="Resume a saved training-state.pt into a new output directory")
+    result.add_argument("--stop-at", type=int, help="Stop after this global step while keeping the planned LR schedule")
+    result.add_argument("--save-training-state", action="store_true", help="Save optimizer and RNG state at evaluations")
+    result.add_argument("--edu-data", type=Path, help="Draw 25 percent of each batch from this data directory")
+    result.add_argument("--wsd-mix", action="store_true", help="H200 recipe: flat LR then linear decay; Edu 8 then 16 of 64 windows")
+    result.add_argument("--start-edu-phase", action="store_true", help="Enable Edu mixing at a general-only checkpoint")
     result.add_argument("--wandb-project", help="Optional Weights & Biases project; local logs are always saved")
     result.add_argument("--wandb-name", help="Optional display name for the W&B run")
     for key, default in DEFAULTS.items():

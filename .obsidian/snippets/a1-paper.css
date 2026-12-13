@@ -1,0 +1,47 @@
+.a1-paper {font:10.5pt/1.43 Arial,sans-serif;color:#203446;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.a1-paper h1,.a1-paper h2,.a1-paper h3 {line-height:1.15;color:#11334a;break-after:avoid}
+.a1-paper h1 {font-size:21pt;letter-spacing:-.6pt;margin:0 0 6pt}
+.a1-paper h1+p {color:#006a79;font-size:10pt;border-bottom:2pt solid;padding-bottom:11pt}
+.a1-paper h2 {font-size:14pt;margin:15pt 0 6pt}
+.a1-paper h3 {font-size:11pt;color:#006a79;margin:12pt 0 4pt}
+.a1-paper p {margin:5pt 0 8pt}
+.a1-paper a {color:#006a79;text-decoration:underline}
+.a1-paper table {width:100%;border-collapse:collapse;font:9.1pt/1.25 Arial;break-inside:avoid;font-variant-numeric:tabular-nums}
+.a1-paper th,.a1-paper td {padding:5pt 3pt;border:none;border-bottom:1px solid #ccdadd;white-space:nowrap}
+/* Keep row colours uniform even when Obsidian stripes alternate columns. */
+.a1-paper table {
+  --table-column-alt-background: transparent;
+  --table-header-color: #123d52;
+  --table-header-background: #dcecef;
+  --table-text-color: #203446;
+  --table-text-size: 9.1pt;
+}
+.a1-paper table tr > :is(th,td) {
+  font-size: 9.1pt !important;
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+.a1-paper table thead tr > th:nth-child(n) {
+  background: #dcecef !important;
+  color: #123d52 !important;
+  font-weight: bold;
+  border-bottom: 1.5pt solid #006a79;
+}
+.a1-paper table tbody tr > td:nth-child(n) {
+  background: white !important;
+  color: #203446 !important;
+}
+.a1-paper table tbody tr:nth-child(even) > td:nth-child(n) {
+  background: #eef5f6 !important;
+}
+.a1-paper table tr > :is(th,td):last-child {padding-left: 7pt}
+.a1-paper pre {background:#eff5f6;border-left:2pt solid #007582;padding:8pt;margin:8pt 0 12pt;line-height:1.25}
+.a1-paper code {font:9.5pt/1.4 Consolas,monospace}
+.a1-paper img {width:100%;display:block}
+.a1-paper p>em:only-child,.a1-paper caption {display:block;text-align:left;color:#405c6b;font:italic 9pt/1.35 Arial;margin:4pt 0 6pt}
+.a1-paper caption {display:table-caption;margin-top:0}
+.a1-paper .a1-pair {align-items:start;margin:11pt 0}
+.a1-paper .a1-pair :is(td,th):not(:first-child) {text-align:right}
+.a1-paper .a1-pair th:first-child {text-align:left}
+.a1-paper .a1-pair :is(td,th) {padding:3pt}
+.a1-paper .a1-break+h2 {margin-top:0}

@@ -11,3 +11,5 @@ environment.txt
 .env.*
 !.env.example
 .DS_Store
+*.pt
+.obsidian/*.json

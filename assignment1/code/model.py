@@ -35,8 +35,8 @@ class Attention(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.heads = config.heads
-        self.qkv = nn.Linear(config.width, 3 * config.width, bias=False)
-        self.out = nn.Linear(config.width, config.width, bias=False)
+        self.qkv = nn.Linear(config.width, 2 * 3 * config.width, bias=False)
+        self.out = nn.Linear(config.width * 2, config.width, bias=False)
 
     def forward(self, x, cos, sin):
         """TODO 1: causal attention. x is [B, T, C]; return [B, T, C].
@@ -49,7 +49,7 @@ class Attention(nn.Module):
         """
         B, T, C = x.shape
         H = self.heads
-        D = C // H
+        D = 2*C // H
 
         qkv = self.qkv(x).reshape(B, T, 3, H, D).permute(2, 0, 3, 1, 4)
         q, k, v = qkv.unbind(0)
@@ -66,7 +66,7 @@ class Attention(nn.Module):
             weights = scores.masked_fill(future, float("-inf")).float().softmax(dim=-1).to(v.dtype)
             output = weights @ v
 
-        return self.out(output.transpose(1, 2).reshape(B, T, C))
+        return self.out(output.transpose(1, 2).reshape(B, T, 2 * C))
 
 
 class Block(nn.Module):
@@ -114,7 +114,7 @@ class GPT(nn.Module):
         self.output = nn.Linear(config.width, config.vocab_size, bias=False)
         self.blocks = nn.ModuleList(Block(config) for _ in range(config.layers))
         self.norm = RMSNorm(config.width)
-        head_dim = config.width // config.heads
+        head_dim = config.width*2 // config.heads
         angles = torch.outer(torch.arange(config.context).float(),
                              10000.0 ** (-torch.arange(0, head_dim, 2).float() / head_dim))
         self.register_buffer("cos", angles.cos(), persistent=False)

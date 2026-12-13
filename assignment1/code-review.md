@@ -111,6 +111,17 @@ mit `python -m pytest -q`.
 | `Mismatched elements: 1 / 2 (50.0%)`, absolute Abweichung `10.758642196655273` | |
 | `1 failed in 3.11s` | |
 
+### Attention-Test für beide Projektionsbreiten
+
+Bei Breite 2 bleibt die Value-Projektion im Basismodell die Identität.
+Bei doppelter interner Breite kopiert sie beide Werte zweimal und die
+Ausgabeprojektion mittelt die Kopien. Der Sollwert bleibt gleich.
+Der Test prüft die kausale Maske. Er erkennt beispielsweise keine
+Vertauschung identischer Kopien. Codex passte den Test an und führte
+alle drei Tests lokal für die beiden archivierten Paketversionen und
+den anhand der Quellcode-Hashes geprüften 16×64-Stand aus (je 3 bestanden).
+Das bereits erzeugte SiLU/GELU-Paket enthält die frühere Testfassung.
+
 ## Lokale Ergebnisse
 
 - **7 Tests bestanden.** Ein winziges GPT mit zwei festen Tokenfenstern

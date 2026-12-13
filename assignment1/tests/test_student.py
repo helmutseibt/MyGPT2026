@@ -16,13 +16,19 @@ from train import make_targets, train_step
 def test_attention_uses_only_current_and_past_values():
     config = Config(vocab_size=16, context=2, layers=1, heads=1, width=2)
     attention = Attention(config)
+    # The archived models use one or two copies of the residual width.
+    inner = attention.out.in_features
+    assert inner in (config.width, 2 * config.width)
+    copies = inner // config.width
+    identity = torch.eye(config.width)
     with torch.no_grad():
         attention.qkv.weight.zero_()
-        attention.qkv.weight[2 * config.width:].copy_(torch.eye(config.width))
-        attention.out.weight.copy_(torch.eye(config.width))
+        # Duplicate the values in wide attention, then average the copies.
+        attention.qkv.weight[2 * inner:].copy_(identity.repeat(copies, 1))
+        attention.out.weight.copy_(identity.repeat(1, copies) / copies)
 
     x = torch.tensor([[[2.0, 4.0], [8.0, 12.0]]])
-    cos, sin = torch.ones(2, 1), torch.zeros(2, 1)
+    cos, sin = torch.ones(2, inner // 2), torch.zeros(2, inner // 2)
     expected = torch.tensor([[[2.0, 4.0], [5.0, 8.0]]])
     torch.testing.assert_close(attention(x, cos, sin), expected)
 
