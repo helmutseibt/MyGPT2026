@@ -6,7 +6,7 @@
 
 **[Report for grading · Doubling the Number of Attention Heads (PDF, 2 pages)](assignment1/results/2026-12-13_A1-Pretraining_Report_Attention-8x64-16x64.pdf)**
 
-[Markdown source](assignment1/results/2026-12-13_A1-Pretraining_Report_Attention-8x64-16x64.md) · [Three student tests](assignment1/tests/test_student.py) · [Test explanations, bug diff and failing/passing outputs](assignment1/code-review.md#tests-und-fehlerdemonstration) · [Training configuration](assignment1/configs/final.json)
+[Markdown source](assignment1/results/2026-12-13_A1-Pretraining_Report_Attention-8x64-16x64.md) · [Three student tests](assignment1/tests/test_student.py) · [English test explanations and bug demonstration](assignment1/tests/README.md) · [Full code review and experiment notes](assignment1/code-review.md) · [Training configuration](assignment1/configs/final.json)
 
 The official comparison uses two tied SwiGLU models on the same course split. Doubling the number of 64-channel heads increased the internal attention width from 512 to 1,024. The model width stayed at 512. Both runs processed 500,006,912 tokens on one RTX 2080 Ti in FP32, using the same 4,096-token BPE and seed 0.
 

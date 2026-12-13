@@ -218,6 +218,11 @@ in `source/` und ihre Hashes in `run.json`. Das ist bei Änderungen per
    `best.pt`, `last.pt` sowie den genauen Startbefehl aufbewahren. Zusätzlich
    W&B-Run-URL und bei einem Hugging-Face-Upload die Commit-SHA festhalten.
    Der Run-Name allein kann sich wiederholen. [W&B-Projekt mygpt2026](https://wandb.ai/helseibt-university-of-graz/mygpt2026)
+   Die Run-Historien und Konfigurationen lassen sich lokal mit
+   `python assignment1/results/export_wandb.py` als CSV und JSON sichern.
+   Der private Exportordner `wandb-export/` ist in Git ausgeschlossen.
+   Vor einer Veröffentlichung sensible Pfade, interne Notizen und private
+   Run-URLs prüfen und redigieren.
    Die aktuellen Checkpoints speichern Modellgewichte. Für eine exakte
    Trainingsfortsetzung wäre auch der Optimizer- und Zufallszustand nötig.
 

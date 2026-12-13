@@ -92,6 +92,10 @@ Hand in one **GitHub repository** containing:
 - Your tests, explanations, bug demonstration and its outputs.
 - The upload receipt, `a1-receipt.json`.
 
+The concise English explanations for the three tests and bug demonstration are
+in [`tests/README.md`](tests/README.md). The broader code review and experiment
+notes are in [`code-review.md`](code-review.md).
+
 In the repository README, explain how to run the code and include the **Hugging
 Face repository link and full revision ID** from the receipt. One Hugging Face
 repository contains both models, in `baseline/` and `variant/` directories; there

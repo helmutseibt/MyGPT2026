@@ -6,6 +6,7 @@ runs/
 logs/
 submissions/*
 !submissions/*-receipt.json
+wandb-export/
 environment.txt
 .env
 .env.*
